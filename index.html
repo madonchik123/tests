@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
-<title>Тесты | Выберите предмет</title>
+<title>ИС-31 · Зачёты и экзамены 2026-2027</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%9D%3C/text%3E%3C/svg%3E">
 <style>
   :root {
@@ -43,7 +43,7 @@
 
   .wrap { max-width: 900px; margin: 0 auto; }
 
-  header { padding: 56px 0 34px; text-align: center; }
+  header { padding: 52px 0 30px; text-align: center; }
 
   .kicker {
     display: inline-block;
@@ -58,7 +58,7 @@
   }
 
   header h1 {
-    font-size: clamp(1.75rem, 6vw, 2.5rem);
+    font-size: clamp(1.7rem, 6vw, 2.4rem);
     line-height: 1.15;
     font-weight: 800;
     letter-spacing: -0.02em;
@@ -69,9 +69,28 @@
     margin-bottom: 12px;
   }
 
-  header p { color: var(--text-muted); font-size: 1rem; max-width: 30rem; margin: 0 auto; }
+  header p { color: var(--text-muted); font-size: 1rem; max-width: 32rem; margin: 0 auto; }
 
-  .list { display: grid; gap: 14px; margin-top: 8px; }
+  .section-label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 30px 0 12px;
+    font-size: 0.74rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #7c8ba1;
+    font-weight: 700;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(148, 163, 184, 0.32), transparent);
+  }
+
+  .list { display: grid; gap: 14px; }
 
   .test {
     position: relative;
@@ -105,24 +124,37 @@
   .test:active { transform: scale(0.994); }
   .test:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 
-  .test .num {
+  .date {
     flex: 0 0 auto;
-    width: 42px;
-    height: 42px;
+    width: 62px;
+    padding: 8px 4px;
     display: grid;
+    gap: 1px;
     place-items: center;
     border-radius: 12px;
-    background: rgba(59, 130, 246, 0.14);
-    border: 1px solid rgba(96, 165, 250, 0.35);
-    color: #93c5fd;
+    background: rgba(59, 130, 246, 0.13);
+    border: 1px solid rgba(96, 165, 250, 0.32);
+    text-align: center;
+  }
+
+  .date .d {
+    font-size: 1rem;
     font-weight: 700;
-    font-size: 0.95rem;
+    letter-spacing: -0.01em;
+    color: #cfe3ff;
+  }
+
+  .date .t {
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    color: #8fb3e0;
+    letter-spacing: 0.03em;
   }
 
   .test .body { flex: 1 1 auto; min-width: 0; }
 
   .test .code {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: #93c5fd;
@@ -130,7 +162,7 @@
   }
 
   .test h2 {
-    font-size: 1.06rem;
+    font-size: 1.04rem;
     font-weight: 700;
     margin: 2px 0 8px;
     letter-spacing: -0.01em;
@@ -169,6 +201,34 @@
 
   .test:hover .arrow { transform: translateX(3px); color: #e2e8f0; }
 
+  /* карточка без файла теста */
+  .test.pending {
+    cursor: default;
+    background: linear-gradient(160deg, rgba(51, 65, 85, 0.24), rgba(30, 41, 59, 0.55));
+    border-style: dashed;
+    border-color: rgba(148, 163, 184, 0.32);
+    box-shadow: none;
+  }
+
+  .test.pending:hover { transform: none; border-color: rgba(148, 163, 184, 0.32); }
+  .test.pending:hover::after { opacity: 0; }
+  .test.pending h2 { color: #cbd5e1; }
+  .test.pending .code { color: #7f9dc4; }
+
+  .test.pending .date {
+    background: rgba(148, 163, 184, 0.08);
+    border-color: rgba(148, 163, 184, 0.26);
+  }
+
+  .test.pending .date .d { color: #cbd5e1; }
+  .test.pending .date .t { color: #8f9db2; }
+
+  .tag.empty {
+    color: #94a3b8;
+    background: rgba(148, 163, 184, 0.08);
+    border-color: rgba(148, 163, 184, 0.25);
+  }
+
   footer.page {
     margin-top: 34px;
     text-align: center;
@@ -178,10 +238,12 @@
   }
 
   @media (max-width: 560px) {
-    header { padding: 40px 0 26px; }
-    .test { padding: 16px 16px; gap: 13px; border-radius: 14px; }
-    .test .num { width: 36px; height: 36px; border-radius: 10px; font-size: 0.85rem; }
-    .test h2 { font-size: 0.98rem; }
+    header { padding: 38px 0 22px; }
+    .test { padding: 15px 15px; gap: 12px; border-radius: 14px; }
+    .date { width: 54px; padding: 6px 3px; border-radius: 10px; }
+    .date .d { font-size: 0.92rem; }
+    .date .t { font-size: 0.68rem; }
+    .test h2 { font-size: 0.96rem; }
     .test .arrow { display: none; }
   }
 
@@ -195,15 +257,42 @@
 <div class="wrap">
 
   <header>
-    <span class="kicker">Оценочные материалы</span>
-    <h1>Тесты по предметам</h1>
-    <p>Выберите предмет и проходите тест прямо в браузере — на компьютере или телефоне.</p>
+    <span class="kicker">ИС-31 · 3 курс · 2026-2027</span>
+    <h1>Зачёты и экзамены</h1>
+    <p>Промежуточная аттестация за 2026-2027 учебный год. Тесты открываются прямо в браузере — на компьютере или телефоне.</p>
   </header>
 
+  <div class="section-label">Зачёты · декабрь</div>
+
   <main class="list">
+    <a class="test" href="mdk-04-01.html">
+      <span class="date"><span class="d">17.12</span><span class="t">10:00</span></span>
+      <span class="body">
+        <span class="code">МДК 4.1</span>
+        <h2>Внедрение и поддержка КС</h2>
+        <span class="meta">
+          <span class="tag graded">Зачёт</span>
+          <span class="tag">147 вопросов</span>
+        </span>
+      </span>
+      <span class="arrow" aria-hidden="true">→</span>
+    </a>
+
+    <a class="test" href="mdk-04-02.html">
+      <span class="date"><span class="d">18.12</span><span class="t">10:00</span></span>
+      <span class="body">
+        <span class="code">МДК 4.2</span>
+        <h2>Обеспечение качества функционирования КС</h2>
+        <span class="meta">
+          <span class="tag graded">Зачёт</span>
+          <span class="tag">153 вопроса</span>
+        </span>
+      </span>
+      <span class="arrow" aria-hidden="true">→</span>
+    </a>
 
     <a class="test" href="bezopasnost-zhiznedeyatelnosti.html">
-      <span class="num">01</span>
+      <span class="date"><span class="d">19.12</span><span class="t">10:00</span></span>
       <span class="body">
         <span class="code">ОП.10</span>
         <h2>Безопасность жизнедеятельности</h2>
@@ -214,9 +303,13 @@
       </span>
       <span class="arrow" aria-hidden="true">→</span>
     </a>
+  </main>
 
+  <div class="section-label">Экзамены · декабрь</div>
+
+  <main class="list">
     <a class="test" href="kompyuternye-seti.html">
-      <span class="num">02</span>
+      <span class="date"><span class="d">22.12</span><span class="t">10:00</span></span>
       <span class="body">
         <span class="code">Компьютерные сети</span>
         <h2>Компьютерные сети</h2>
@@ -228,48 +321,33 @@
       <span class="arrow" aria-hidden="true">→</span>
     </a>
 
-    <a class="test" href="mdk-04-01.html">
-      <span class="num">03</span>
-      <span class="body">
-        <span class="code">МДК 04.01</span>
-        <h2>Внедрение и поддержка компьютерных систем</h2>
-        <span class="meta">
-          <span class="tag plain">Тест</span>
-          <span class="tag">147 вопросов</span>
-        </span>
-      </span>
-      <span class="arrow" aria-hidden="true">→</span>
-    </a>
-
-    <a class="test" href="mdk-04-02.html">
-      <span class="num">04</span>
-      <span class="body">
-        <span class="code">МДК 04.02</span>
-        <h2>Обеспечение качества</h2>
-        <span class="meta">
-          <span class="tag plain">Тест</span>
-          <span class="tag">153 вопроса</span>
-        </span>
-      </span>
-      <span class="arrow" aria-hidden="true">→</span>
-    </a>
-
     <a class="test" href="menedzhment.html">
-      <span class="num">05</span>
+      <span class="date"><span class="d">25.12</span><span class="t">8:00</span></span>
       <span class="body">
         <span class="code">ОП.12</span>
         <h2>Менеджмент в профессиональной деятельности</h2>
         <span class="meta">
-          <span class="tag plain">Тест</span>
+          <span class="tag exam">Экзамен</span>
           <span class="tag">154 вопроса</span>
         </span>
       </span>
       <span class="arrow" aria-hidden="true">→</span>
     </a>
 
+    <div class="test pending" aria-disabled="true">
+      <span class="date"><span class="d">28.12</span><span class="t">11:00</span></span>
+      <span class="body">
+        <span class="code">Программные решения</span>
+        <h2>Программные решения для бизнеса</h2>
+        <span class="meta">
+          <span class="tag exam">Экзамен</span>
+          <span class="tag empty">тест ещё не добавлен</span>
+        </span>
+      </span>
+    </div>
   </main>
 
-  <footer class="page">Тесты · GitHub Pages</footer>
+  <footer class="page">ИС-31 · график промежуточной аттестации 2026-2027</footer>
 
 </div>
 </body>
