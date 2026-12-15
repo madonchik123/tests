@@ -408,6 +408,9 @@ select:focus, input[type="text"]:focus { outline: 2px solid #9fd0ee; outline-off
   transition: transform 0.12s ease;
 }
 
+.opt.multi .mark { border-radius: 3px; }
+.opt.multi .mark::after { border-radius: 2px; }
+
 .opt.selected { background: #eaf4fd; border-color: var(--border-strong); }
 .opt.selected .mark { border-color: #2b86ba; }
 .opt.selected .mark::after { transform: scale(1); }

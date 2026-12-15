@@ -1,7 +1,9 @@
 /* ==========================================================================
    INDIGO-style testing engine
    Expects window.INDIGO_TEST = { code, title, kind, note, questions: [...] }
-   Question types: { type:"mc", text, options[], correct } | { type:"text", text, answer, aliases[] }
+   Question types: { type:"mc", text, options[], correct }
+                 | { type:"ms", text, options[], correct:[...] } (несколько ответов)
+                 | { type:"text", text, answer, aliases[] }
    ========================================================================== */
 (function () {
   'use strict';
@@ -87,14 +89,27 @@
   /* --------------------------------------------------------------- answering */
 
   function answered(item) {
+    if (item.q.type === 'ms') return Array.isArray(item.value) && item.value.length > 0;
     if (item.value === null || item.value === undefined) return false;
     if (item.q.type === 'text') return String(item.value).trim() !== '';
     return true;
   }
 
+  function correctPositions(item) {
+    return item.q.correct
+      .map(function (originalIndex) { return item.order.indexOf(originalIndex); })
+      .sort(function (a, b) { return a - b; });
+  }
+
   function isCorrect(item) {
     if (!answered(item)) return false;
     if (item.q.type === 'mc') return item.order[item.value] === item.q.correct;
+    if (item.q.type === 'ms') {
+      var chosen = item.value.slice().sort(function (a, b) { return a - b; });
+      var right = correctPositions(item);
+      if (chosen.length !== right.length) return false;
+      return chosen.every(function (pos, i) { return pos === right[i]; });
+    }
     var value = normalize(item.value);
     if (value === normalize(item.q.answer)) return true;
     return (item.q.aliases || []).some(function (alias) {
@@ -106,9 +121,17 @@
     return item.q.options[item.order[pos]];
   }
 
+  function optionLabel(item, pos) {
+    return LETTERS[pos] + '. ' + optionText(item, pos);
+  }
+
   function answerText(item) {
     if (!answered(item)) return '';
-    if (item.q.type === 'mc') return LETTERS[item.value] + '. ' + optionText(item, item.value);
+    if (item.q.type === 'mc') return optionLabel(item, item.value);
+    if (item.q.type === 'ms') {
+      return item.value.slice().sort(function (a, b) { return a - b; })
+        .map(function (pos) { return optionLabel(item, pos); }).join('; ');
+    }
     return String(item.value).trim();
   }
 
@@ -116,6 +139,9 @@
     if (item.q.type === 'mc') {
       var pos = item.order.indexOf(item.q.correct);
       return LETTERS[pos] + '. ' + item.q.options[item.q.correct];
+    }
+    if (item.q.type === 'ms') {
+      return correctPositions(item).map(function (p) { return optionLabel(item, p); }).join('; ');
     }
     return item.q.answer;
   }
@@ -238,11 +264,11 @@
 
     state.items = pool.map(function (q) {
       var order = null;
-      if (q.type === 'mc') {
+      if (q.type === 'mc' || q.type === 'ms') {
         order = q.options.map(function (_, i) { return i; });
         if (state.settings.shuffleOptions) order = shuffle(order);
       }
-      return { q: q, order: order, value: null, verified: false };
+      return { q: q, order: order, value: q.type === 'ms' ? [] : null, verified: false };
     });
 
     state.index = 0;
@@ -283,6 +309,11 @@
     if (item.q.type === 'mc') {
       var checked = document.querySelector('input[name="opt"]:checked');
       item.value = checked ? Number(checked.value) : null;
+    } else if (item.q.type === 'ms') {
+      item.value = Array.prototype.map.call(
+        app.querySelectorAll('.opt input:checked'),
+        function (el) { return Number(el.value); }
+      ).sort(function (a, b) { return a - b; });
     } else {
       var input = document.getElementById('text-answer');
       if (input) item.value = input.value;
@@ -325,19 +356,24 @@
       '</div>' +
       '<div class="q-text">' + esc(q.text) + '</div>';
 
-    if (q.type === 'mc') {
-      html += '<div class="options" role="radiogroup">';
+    if (q.type === 'mc' || q.type === 'ms') {
+      var multi = q.type === 'ms';
+      var chosen = multi ? (item.value || []) : [];
+      html += '<div class="options" role="' + (multi ? 'group' : 'radiogroup') + '">';
       item.order.forEach(function (originalIndex, pos) {
         var classes = ['opt'];
-        if (item.value === pos) classes.push('selected');
+        if (multi) classes.push('multi');
+        var selected = multi ? chosen.indexOf(pos) >= 0 : item.value === pos;
+        var rightOption = multi ? q.correct.indexOf(originalIndex) >= 0 : originalIndex === q.correct;
+        if (selected) classes.push('selected');
         if (item.verified) {
           classes.push('locked');
-          if (originalIndex === q.correct) classes.push('correct');
-          else if (item.value === pos) classes.push('wrong');
+          if (rightOption) classes.push('correct');
+          else if (selected) classes.push('wrong');
         }
         html += '<label class="' + classes.join(' ') + '" data-pos="' + pos + '">' +
-          '<input type="radio" name="opt" value="' + pos + '"' +
-            (item.value === pos ? ' checked' : '') +
+          '<input type="' + (multi ? 'checkbox' : 'radio') + '" name="opt" value="' + pos + '"' +
+            (selected ? ' checked' : '') +
             (item.verified ? ' disabled' : '') + '>' +
           '<span class="mark" aria-hidden="true"></span>' +
           '<span class="letter">' + LETTERS[pos] + '.</span>' +
@@ -345,6 +381,9 @@
           '</label>';
       });
       html += '</div>';
+      if (multi && !opts.hideHint) {
+        html += '<div class="q-hint">Можно выбрать несколько вариантов ответа.</div>';
+      }
     } else {
       html += '<input class="text-answer" type="text" id="text-answer" value="' + esc(item.value || '') + '"' +
         ' placeholder="Введите ответ"' + (item.verified ? ' disabled' : '') +
@@ -391,10 +430,21 @@
     app.querySelectorAll('.opt input').forEach(function (input) {
       input.addEventListener('change', function () {
         var item = state.items[state.index];
-        item.value = Number(input.value);
-        app.querySelectorAll('.opt').forEach(function (opt) {
-          opt.classList.toggle('selected', opt.getAttribute('data-pos') === input.value);
-        });
+        if (item.q.type === 'ms') {
+          item.value = Array.prototype.map.call(
+            app.querySelectorAll('.opt input:checked'),
+            function (el) { return Number(el.value); }
+          ).sort(function (a, b) { return a - b; });
+          app.querySelectorAll('.opt').forEach(function (opt) {
+            var pos = Number(opt.getAttribute('data-pos'));
+            opt.classList.toggle('selected', item.value.indexOf(pos) >= 0);
+          });
+        } else {
+          item.value = Number(input.value);
+          app.querySelectorAll('.opt').forEach(function (opt) {
+            opt.classList.toggle('selected', opt.getAttribute('data-pos') === input.value);
+          });
+        }
         updateProgress();
       });
     });
@@ -613,8 +663,15 @@
       } else if (/^[1-9]$/.test(event.key)) {
         var pos = Number(event.key) - 1;
         var item = state.items[state.index];
-        if (item && item.q.type === 'mc' && pos < item.order.length && !item.verified) {
-          item.value = pos;
+        if (item && (item.q.type === 'mc' || item.q.type === 'ms') && pos < item.order.length && !item.verified) {
+          if (item.q.type === 'ms') {
+            var current = item.value || [];
+            item.value = current.indexOf(pos) >= 0
+              ? current.filter(function (p) { return p !== pos; })
+              : current.concat(pos).sort(function (a, b) { return a - b; });
+          } else {
+            item.value = pos;
+          }
           renderTest();
         }
       }
