@@ -358,6 +358,68 @@ select:focus, input[type="text"]:focus { outline: 2px solid #9fd0ee; outline-off
   margin-bottom: 16px;
   word-break: break-word;
   overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+.q-media {
+  margin: 0 0 16px;
+  padding: 10px;
+  background: #fbfdff;
+  border: 1px solid #d5e6f4;
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.q-media img {
+  max-width: 100%;
+  max-height: 360px;
+  height: auto;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+.match-list {
+  display: grid;
+  gap: 8px;
+}
+
+.match-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(180px, 1.2fr);
+  gap: 10px;
+  align-items: center;
+  padding: 9px 12px;
+  background: #fbfdff;
+  border: 1px solid #d5e6f4;
+  border-radius: var(--radius);
+}
+
+.match-row.correct {
+  background: var(--green-bg);
+  border-color: var(--green-border);
+}
+
+.match-row.wrong {
+  background: var(--red-bg);
+  border-color: var(--red-border);
+}
+
+.match-left {
+  font-size: 13px;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.match-num {
+  font-weight: bold;
+  color: var(--accent);
+}
+
+@media (max-width: 560px) {
+  .match-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
 }
 
 .q-hint {

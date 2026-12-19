@@ -1,9 +1,10 @@
 /* ==========================================================================
    INDIGO-style testing engine
    Expects window.INDIGO_TEST = { code, title, kind, note, questions: [...] }
-   Question types: { type:"mc", text, options[], correct }
-                 | { type:"ms", text, options[], correct:[...] } (несколько ответов)
-                 | { type:"text", text, answer, aliases[] }
+   Question types: { type:"mc", text, options[], correct, image? }
+                 | { type:"ms", text, options[], correct:[...], image? } (несколько ответов)
+                 | { type:"match", text, pairs:[[left,right],...], image? } (соответствие)
+                 | { type:"text", text, answer, aliases[], image? }
    ========================================================================== */
 (function () {
   'use strict';
@@ -23,7 +24,7 @@
 
   var state = {
     screen: 'start',
-    settings: { count: 'all', time: 0, shuffleOptions: true },
+    settings: { count: 'all', time: 0, shuffleOptions: true, shuffleQuestions: true },
     items: [],
     index: 0,
     startedAt: 0,
@@ -44,10 +45,14 @@
   }
 
   function normalize(value) {
-    return String(value || '')
+    var s = String(value || '')
       .toLowerCase()
       .trim()
       .replace(/ё/g, 'е')
+      .replace(/\s+/g, ' ');
+    // Preserve exact symbols for code/operator answers (e.g. ==, !=, &&, ||, !, &, \n)
+    if (/[=!&|\\<>]/.test(s)) return s.replace(/\s+/g, '');
+    return s
       .replace(/[^\wа-я0-9\s.\-%/]/gi, '')
       .replace(/\s+/g, ' ');
   }
@@ -90,6 +95,10 @@
 
   function answered(item) {
     if (item.q.type === 'ms') return Array.isArray(item.value) && item.value.length > 0;
+    if (item.q.type === 'match') {
+      return Array.isArray(item.value) && item.value.length === item.q.pairs.length &&
+        item.value.every(function (v) { return v !== null && v !== undefined && v !== ''; });
+    }
     if (item.value === null || item.value === undefined) return false;
     if (item.q.type === 'text') return String(item.value).trim() !== '';
     return true;
@@ -109,6 +118,11 @@
       var right = correctPositions(item);
       if (chosen.length !== right.length) return false;
       return chosen.every(function (pos, i) { return pos === right[i]; });
+    }
+    if (item.q.type === 'match') {
+      return item.q.pairs.every(function (_, i) {
+        return Number(item.value[i]) === i;
+      });
     }
     var value = normalize(item.value);
     if (value === normalize(item.q.answer)) return true;
@@ -132,6 +146,12 @@
       return item.value.slice().sort(function (a, b) { return a - b; })
         .map(function (pos) { return optionLabel(item, pos); }).join('; ');
     }
+    if (item.q.type === 'match') {
+      return item.q.pairs.map(function (pair, i) {
+        var r = item.value[i];
+        return pair[0] + ' → ' + (r !== null && r !== '' ? item.q.pairs[Number(r)][1] : '—');
+      }).join('; ');
+    }
     return String(item.value).trim();
   }
 
@@ -142,6 +162,11 @@
     }
     if (item.q.type === 'ms') {
       return correctPositions(item).map(function (p) { return optionLabel(item, p); }).join('; ');
+    }
+    if (item.q.type === 'match') {
+      return item.q.pairs.map(function (pair) {
+        return pair[0] + ' → ' + pair[1];
+      }).join('; ');
     }
     return item.q.answer;
   }
@@ -237,6 +262,7 @@
           '<div class="settings">' +
             '<label class="field"><span>Количество вопросов</span><select id="cfg-count">' + countSelect + '</select></label>' +
             '<label class="field"><span>Ограничение по времени</span><select id="cfg-time">' + timeOptions + '</select></label>' +
+            '<label class="check"><input type="checkbox" id="cfg-shuffle-q"' + (state.settings.shuffleQuestions ? ' checked' : '') + '> Перемешивать вопросы</label>' +
             '<label class="check"><input type="checkbox" id="cfg-shuffle"' + (state.settings.shuffleOptions ? ' checked' : '') + '> Перемешивать варианты ответов</label>' +
           '</div>' +
           '<div class="start-actions">' +
@@ -250,6 +276,7 @@
       state.settings.count = document.getElementById('cfg-count').value;
       state.settings.time = Number(document.getElementById('cfg-time').value);
       state.settings.shuffleOptions = document.getElementById('cfg-shuffle').checked;
+      state.settings.shuffleQuestions = document.getElementById('cfg-shuffle-q').checked;
       startTest();
     });
   }
@@ -257,18 +284,24 @@
   /* ------------------------------------------------------------------- test */
 
   function startTest() {
-    var pool = shuffle(TEST.questions);
+    var pool = state.settings.shuffleQuestions ? shuffle(TEST.questions) : TEST.questions.slice();
     if (state.settings.count !== 'all') {
       pool = pool.slice(0, Math.min(Number(state.settings.count), pool.length));
     }
 
     state.items = pool.map(function (q) {
       var order = null;
+      var value = null;
       if (q.type === 'mc' || q.type === 'ms') {
         order = q.options.map(function (_, i) { return i; });
         if (state.settings.shuffleOptions) order = shuffle(order);
+        value = q.type === 'ms' ? [] : null;
+      } else if (q.type === 'match') {
+        order = q.pairs.map(function (_, i) { return i; });
+        if (state.settings.shuffleOptions) order = shuffle(order);
+        value = q.pairs.map(function () { return ''; });
       }
-      return { q: q, order: order, value: q.type === 'ms' ? [] : null, verified: false };
+      return { q: q, order: order, value: value, verified: false };
     });
 
     state.index = 0;
@@ -314,6 +347,11 @@
         app.querySelectorAll('.opt input:checked'),
         function (el) { return Number(el.value); }
       ).sort(function (a, b) { return a - b; });
+    } else if (item.q.type === 'match') {
+      item.value = Array.prototype.map.call(
+        app.querySelectorAll('.match-select'),
+        function (el) { return el.value; }
+      );
     } else {
       var input = document.getElementById('text-answer');
       if (input) item.value = input.value;
@@ -356,6 +394,10 @@
       '</div>' +
       '<div class="q-text">' + esc(q.text) + '</div>';
 
+    if (q.image) {
+      html += '<div class="q-media"><img src="' + esc(q.image) + '" alt="Иллюстрация к вопросу" loading="lazy"></div>';
+    }
+
     if (q.type === 'mc' || q.type === 'ms') {
       var multi = q.type === 'ms';
       var chosen = multi ? (item.value || []) : [];
@@ -383,6 +425,30 @@
       html += '</div>';
       if (multi && !opts.hideHint) {
         html += '<div class="q-hint">Можно выбрать несколько вариантов ответа.</div>';
+      }
+    } else if (q.type === 'match') {
+      html += '<div class="match-list">';
+      q.pairs.forEach(function (pair, i) {
+        var val = item.value && item.value[i] !== undefined ? String(item.value[i]) : '';
+        var rowCls = 'match-row';
+        if (item.verified) {
+          rowCls += (val !== '' && Number(val) === i) ? ' correct' : ' wrong';
+        }
+        var selectHtml = '<select class="match-select" data-i="' + i + '"' + (item.verified ? ' disabled' : '') + '>' +
+          '<option value="">— выберите соответствие —</option>' +
+          item.order.map(function (origIdx) {
+            return '<option value="' + origIdx + '"' + (val === String(origIdx) ? ' selected' : '') + '>' +
+              esc(q.pairs[origIdx][1]) + '</option>';
+          }).join('') +
+          '</select>';
+        html += '<div class="' + rowCls + '">' +
+          '<div class="match-left"><span class="match-num">' + (i + 1) + '.</span> ' + esc(pair[0]) + '</div>' +
+          '<div class="match-right">' + selectHtml + '</div>' +
+          '</div>';
+      });
+      html += '</div>';
+      if (!opts.hideHint) {
+        html += '<div class="q-hint">Установите соответствие для каждой строки.</div>';
       }
     } else {
       html += '<input class="text-answer" type="text" id="text-answer" value="' + esc(item.value || '') + '"' +
@@ -445,6 +511,15 @@
             opt.classList.toggle('selected', opt.getAttribute('data-pos') === input.value);
           });
         }
+        updateProgress();
+      });
+    });
+
+    app.querySelectorAll('.match-select').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var item = state.items[state.index];
+        var idx = Number(sel.getAttribute('data-i'));
+        item.value[idx] = sel.value;
         updateProgress();
       });
     });
